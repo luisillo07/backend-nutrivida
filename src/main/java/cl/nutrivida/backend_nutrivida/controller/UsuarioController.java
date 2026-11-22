@@ -1,51 +1,78 @@
 package cl.nutrivida.backend_nutrivida.controller;
 
-import cl.nutrivida.backend_nutrivida.model.Usuario;
+import cl.nutrivida.backend_nutrivida.dto.Contratos.CrearUsuario;
+import cl.nutrivida.backend_nutrivida.dto.Contratos.EditarUsuario;
+import cl.nutrivida.backend_nutrivida.dto.Contratos.UsuarioPublico;
 import cl.nutrivida.backend_nutrivida.service.UsuarioService;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/usuarios")
+@Tag(name = "Usuarios", description = "Operaciones reservadas al rol ADMIN")
+@SecurityRequirement(name = "bearerAuth")
+@ApiResponse(responseCode = "401", description = "Token ausente, inválido, vencido o cuenta inactiva", content = @Content)
+@ApiResponse(responseCode = "403", description = "Se requiere rol ADMIN", content = @Content)
 public class UsuarioController {
 
-    @Autowired
-    private UsuarioService service;
+    private final UsuarioService service;
 
-    // LISTAR USUARIOS
+    public UsuarioController(UsuarioService service) {
+        this.service = service;
+    }
+
     @GetMapping
-    public ResponseEntity<?> listar() {
+    @Operation(summary = "Listar usuarios activos e inactivos")
+    @ApiResponse(responseCode = "200", description = "Lista de usuarios")
+    public List<UsuarioPublico> listar() {
         return service.listar();
     }
 
-    // OBTENER USUARIO POR ID
     @GetMapping("/{id}")
-    public ResponseEntity<?> obtenerId(@PathVariable Long id) {
+    @Operation(summary = "Consultar por ID")
+    @ApiResponse(responseCode = "200", description = "Usuario encontrado")
+    @ApiResponse(responseCode = "400", description = "ID inválido", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Usuario inexistente", content = @Content)
+    public UsuarioPublico obtenerId(@PathVariable Long id) {
         return service.obtenerId(id);
     }
 
-    // CREAR USUARIO
     @PostMapping
-    public ResponseEntity<?> crear(@RequestBody Map<String, String> datos) {
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Crear una cuenta activa con rol USUARIO")
+    @ApiResponse(responseCode = "201", description = "Usuario creado")
+    @ApiResponse(responseCode = "400", description = "Datos inválidos", content = @Content)
+    @ApiResponse(responseCode = "409", description = "Correo registrado", content = @Content)
+    public UsuarioPublico crear(@Valid @RequestBody CrearUsuario datos) {
         return service.crear(datos);
     }
 
-    // ACTUALIZAR USUARIO
     @PutMapping("/{id}")
-    public ResponseEntity<?> actualizar(
-            @PathVariable Long id,
-            @RequestBody Usuario usuario) {
-        return service.actualizar(id, usuario);
+    @Operation(summary = "Actualizar nombre y apellido por ID")
+    @ApiResponse(responseCode = "200", description = "Usuario actualizado")
+    @ApiResponse(responseCode = "400", description = "ID o datos inválidos", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Usuario inexistente", content = @Content)
+    public UsuarioPublico actualizar(@PathVariable Long id, @Valid @RequestBody EditarUsuario datos) {
+        return service.actualizar(id, datos);
     }
 
-    // ELIMINAR USUARIO
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> eliminar(@PathVariable Long id) {
-        return service.eliminar(id);
+    @Operation(summary = "Desactivar por ID", description = "Conserva la fila de Oracle con ACTIVO=N.")
+    @ApiResponse(responseCode = "200", description = "Usuario desactivado")
+    @ApiResponse(responseCode = "400", description = "ID inválido", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Usuario inexistente", content = @Content)
+    @ApiResponse(responseCode = "409", description = "El administrador intenta desactivar su propia cuenta", content = @Content)
+    public String eliminar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        service.eliminar(id, Long.valueOf(jwt.getSubject()));
+        return "Usuario desactivado";
     }
 }
-

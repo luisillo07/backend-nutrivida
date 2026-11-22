@@ -2,8 +2,11 @@ package cl.nutrivida.backend_nutrivida.model;
 
 import java.time.LocalDateTime;
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import org.hibernate.annotations.DynamicUpdate;
 
-@Entity 
+@Entity
+@DynamicUpdate
 @Table (name = "USUARIO")
 public class Usuario {
     
@@ -22,6 +25,7 @@ public class Usuario {
     private String correo;
 
     @Column(name = "CONTRASENA_HASH", nullable = false)
+    @JsonIgnore
     private String contrasenaHash;
 
     @Column(name = "ROL", nullable = false)

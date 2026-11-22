@@ -1,5 +1,8 @@
 package cl.nutrivida.backend_nutrivida.service;
 
+import cl.nutrivida.backend_nutrivida.dto.Contratos.Credenciales;
+import cl.nutrivida.backend_nutrivida.dto.Contratos.Perfil;
+import cl.nutrivida.backend_nutrivida.dto.Contratos.Sesion;
 import cl.nutrivida.backend_nutrivida.model.Usuario;
 import cl.nutrivida.backend_nutrivida.repository.UsuarioRepository;
 
@@ -13,7 +16,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
 
 @Service
 public class AuthService {
@@ -27,17 +30,12 @@ public class AuthService {
     @Autowired
     private JwtEncoder jwtEncoder;
 
-    public ResponseEntity<?> login(Map<String, String> datos) {
-
-        String correo = datos.get("correo");
-        String contrasena = datos.get("contrasena");
-
-        if (correo == null || contrasena == null) {
-            return ResponseEntity.status(401)
-                    .body("Credenciales incorrectas");
+    public ResponseEntity<?> login(Credenciales datos) {
+        String correo = datos.correo().trim().toLowerCase(Locale.ROOT);
+        String contrasena = datos.contrasena();
+        if (contrasena.getBytes(StandardCharsets.UTF_8).length > 72) {
+            return ResponseEntity.status(401).body("Credenciales incorrectas");
         }
-
-        correo = correo.trim().toLowerCase(Locale.ROOT);
 
         Usuario usuario = repo.findByCorreo(correo).orElse(null);
 
@@ -71,7 +69,7 @@ public class AuthService {
         ).getTokenValue();
 
         return ResponseEntity.ok(
-                Map.of("token", token, "tipo", "Bearer")
+                new Sesion(token, "Bearer", Perfil.de(usuario))
         );
     }
 }

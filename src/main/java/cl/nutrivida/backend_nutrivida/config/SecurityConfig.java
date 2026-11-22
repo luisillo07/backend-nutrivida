@@ -8,21 +8,26 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import cl.nutrivida.backend_nutrivida.model.Usuario;
+import cl.nutrivida.backend_nutrivida.repository.UsuarioRepository;
+import java.util.List;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-
-        JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
-        roles.setAuthoritiesClaimName("roles");
-        roles.setAuthorityPrefix("ROLE_");
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, UsuarioRepository usuarios) throws Exception {
 
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(roles);
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            Usuario usuario = usuarios.findById(idUsuario(jwt.getSubject()))
+                    .filter(cuenta -> Character.valueOf('S').equals(cuenta.getActivo()))
+                    .orElseThrow(() -> new InvalidBearerTokenException("Cuenta inactiva o inexistente"));
+            return List.of(new SimpleGrantedAuthority("ROLE_" + usuario.getRol()));
+        });
 
         http
             .csrf(AbstractHttpConfigurer::disable)
@@ -40,7 +45,8 @@ public class SecurityConfig {
                     "/swagger-ui.html",
                     "/swagger-ui/**",
                     "/v3/api-docs/**",
-                    "/api/salud"
+                    "/api/salud",
+                    "/api/estado"
                 ).permitAll()
                 .requestMatchers(
                     "/api/usuarios",
@@ -55,6 +61,14 @@ public class SecurityConfig {
             );
 
         return http.build();
+    }
+
+    private Long idUsuario(String subject) {
+        try {
+            return Long.valueOf(subject);
+        } catch (NumberFormatException ex) {
+            throw new InvalidBearerTokenException("Identificador de usuario inválido");
+        }
     }
 }
 

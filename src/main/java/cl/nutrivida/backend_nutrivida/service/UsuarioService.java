@@ -1,144 +1,93 @@
 package cl.nutrivida.backend_nutrivida.service;
 
+import cl.nutrivida.backend_nutrivida.dto.Contratos.CrearUsuario;
+import cl.nutrivida.backend_nutrivida.dto.Contratos.EditarUsuario;
+import cl.nutrivida.backend_nutrivida.dto.Contratos.Perfil;
+import cl.nutrivida.backend_nutrivida.dto.Contratos.UsuarioPublico;
 import cl.nutrivida.backend_nutrivida.model.Usuario;
 import cl.nutrivida.backend_nutrivida.repository.UsuarioRepository;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.Locale;
 
 @Service
 public class UsuarioService {
 
-    @Autowired
-    private UsuarioRepository repo;
+    private final UsuarioRepository repo;
+    private final PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-
-    // LISTAR USUARIOS
-    public ResponseEntity<?> listar() {
-        List<Usuario> lista = repo.findAll();
-        return ResponseEntity.ok(lista);
+    public UsuarioService(UsuarioRepository repo, PasswordEncoder passwordEncoder) {
+        this.repo = repo;
+        this.passwordEncoder = passwordEncoder;
     }
 
-    // OBTENER POR ID
-    public ResponseEntity<?> obtenerId(Long id) {
-        Optional<Usuario> usuario = repo.findById(id);
-
-        if (usuario.isPresent()) {
-            return ResponseEntity.ok(usuario.get());
-        }
-
-        return ResponseEntity.status(404)
-                .body("Usuario no encontrado");
+    public List<UsuarioPublico> listar() {
+        return repo.findAll().stream().map(UsuarioPublico::de).toList();
     }
 
-    // REGISTRAR USUARIO
-    public ResponseEntity<?> crear(Map<String, String> datos) {
+    public UsuarioPublico obtenerId(Long id) {
+        return UsuarioPublico.de(buscar(id));
+    }
 
-        String nombre = datos.get("nombre");
-        String apellido = datos.get("apellido");
-        String correo = datos.get("correo");
-        String contrasena = datos.get("contrasena");
+    public Perfil perfil(Long id) {
+        return Perfil.de(buscar(id));
+    }
 
-        if (nombre == null || nombre.trim().isEmpty()) {
-            return ResponseEntity.badRequest()
-                    .body("El nombre es obligatorio");
+    public UsuarioPublico crear(CrearUsuario datos) {
+        if (datos.contrasena().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña admite hasta 72 bytes UTF-8");
         }
 
-        if (apellido == null || apellido.trim().isEmpty()) {
-            return ResponseEntity.badRequest()
-                    .body("El apellido es obligatorio");
-        }
-
-        if (correo == null || correo.trim().isEmpty()) {
-            return ResponseEntity.badRequest()
-                    .body("El correo es obligatorio");
-        }
-
-        if (contrasena == null || contrasena.length() < 8) {
-            return ResponseEntity.badRequest()
-                    .body("La contraseña debe tener al menos 8 caracteres");
-        }
-
-        correo = correo.trim().toLowerCase(java.util.Locale.ROOT);
-
+        String correo = datos.correo().toLowerCase(Locale.ROOT);
         if (repo.existsByCorreo(correo)) {
-            return ResponseEntity.status(409)
-                    .body("El correo ya está registrado");
+            throw correoDuplicado();
         }
 
         Usuario usuario = new Usuario();
-
-        usuario.setNombre(nombre.trim());
-        usuario.setApellido(apellido.trim());
+        usuario.setNombre(datos.nombre().trim());
+        usuario.setApellido(datos.apellido().trim());
         usuario.setCorreo(correo);
-
-        usuario.setContrasenaHash(
-                passwordEncoder.encode(contrasena)
-        );
-
+        usuario.setContrasenaHash(passwordEncoder.encode(datos.contrasena()));
         usuario.setRol("USUARIO");
         usuario.setActivo('S');
-
-        Usuario nuevo = repo.save(usuario);
-
-        return ResponseEntity.status(201).body(nuevo);
+        try {
+            return UsuarioPublico.de(repo.saveAndFlush(usuario));
+        } catch (DataIntegrityViolationException ex) {
+            if (repo.existsByCorreo(correo)) throw correoDuplicado();
+            throw ex;
+        }
     }
 
-    // ACTUALIZAR USUARIO
-    public ResponseEntity<?> actualizar(Long id, Usuario datos) {
-
-        Optional<Usuario> resultado = repo.findById(id);
-
-        if (resultado.isEmpty()) {
-            return ResponseEntity.status(404)
-                    .body("Usuario no encontrado");
-        }
-
-        if (datos.getNombre() == null ||
-                datos.getNombre().trim().isEmpty()) {
-            return ResponseEntity.badRequest()
-                    .body("El nombre es obligatorio");
-        }
-
-        if (datos.getApellido() == null ||
-                datos.getApellido().trim().isEmpty()) {
-            return ResponseEntity.badRequest()
-                    .body("El apellido es obligatorio");
-        }
-
-        Usuario usuario = resultado.get();
-
-        usuario.setNombre(datos.getNombre().trim());
-        usuario.setApellido(datos.getApellido().trim());
-
-        Usuario actualizado = repo.save(usuario);
-
-        return ResponseEntity.ok(actualizado);
+    @Transactional
+    public UsuarioPublico actualizar(Long id, EditarUsuario datos) {
+        Usuario usuario = buscar(id);
+        usuario.setNombre(datos.nombre().trim());
+        usuario.setApellido(datos.apellido().trim());
+        return UsuarioPublico.de(usuario);
     }
 
-    // ELIMINAR USUARIO
-    public ResponseEntity<?> eliminar(Long id) {
-
-        Optional<Usuario> resultado = repo.findById(id);
-
-        if (resultado.isEmpty()) {
-            return ResponseEntity.status(404)
-                    .body("Usuario no encontrado");
+    @Transactional
+    public void eliminar(Long id, Long administrador) {
+        if (id.equals(administrador)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No puedes desactivar tu propia cuenta");
         }
-
-        Usuario usuario = resultado.get();
+        Usuario usuario = buscar(id);
         usuario.setActivo('N');
+    }
 
-        repo.save(usuario);
+    private Usuario buscar(Long id) {
+        return repo.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+    }
 
-        return ResponseEntity.ok("Usuario desactivado");
+    private ResponseStatusException correoDuplicado() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "El correo ya está registrado");
     }
 }
