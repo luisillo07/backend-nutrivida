@@ -1,0 +1,30 @@
+package cl.nutrivida.backend_nutrivida.repository;
+
+import cl.nutrivida.backend_nutrivida.model.Cita;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+public interface CitaRepository extends JpaRepository<Cita, Long> {
+    @EntityGraph(attributePaths = {"paciente", "nutricionista", "servicio"})
+    List<Cita> findByPacienteIdUsuarioOrderByFechaAscHoraAsc(Long id);
+
+    @EntityGraph(attributePaths = {"paciente", "nutricionista", "servicio"})
+    List<Cita> findAllByOrderByFechaAscHoraAsc();
+
+    @Override
+    @EntityGraph(attributePaths = {"paciente", "nutricionista", "servicio"})
+    Optional<Cita> findById(Long id);
+
+    @EntityGraph(attributePaths = {"paciente", "nutricionista"})
+    List<Cita> findByFechaAndEstadoNot(LocalDate fecha, String estado);
+
+    @EntityGraph(attributePaths = {"paciente", "nutricionista"})
+    List<Cita> findByNutricionistaIdAndEstadoNotAndFechaGreaterThanEqual(Long id, String estado, LocalDate fecha);
+
+    @Query("select c.hora from Cita c where c.nutricionista.id = :id and c.fecha = :fecha and c.estado <> 'Cancelada'")
+    List<String> horasOcupadas(Long id, LocalDate fecha);
+}
