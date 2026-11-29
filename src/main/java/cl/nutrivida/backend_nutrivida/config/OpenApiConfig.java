@@ -8,6 +8,6 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 @OpenAPIDefinition(info = @Info(title = "NutriVida API", version = "1.0",
-        description = "Inicia sesión y pega el token recibido en Authorize. El CRUD requiere ADMIN."))
+        description = "Inicia sesión y pega el token recibido en Authorize. Catálogo y usuarios: administración ADMIN. Citas: acceso según propietario y rol."))
 @SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
 public class OpenApiConfig {}
