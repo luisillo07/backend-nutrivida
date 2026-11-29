@@ -14,8 +14,10 @@ import cl.nutrivida.backend_nutrivida.model.Usuario;
 import cl.nutrivida.backend_nutrivida.repository.UsuarioRepository;
 import java.util.List;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
@@ -38,19 +40,29 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST,
-                    "/api/auth/registro",
-                    "/api/auth/login"
+                    "/api/v1/auth/registro",
+                    "/api/v1/auth/login"
                 ).permitAll()
+                .requestMatchers(HttpMethod.GET,
+                    "/api/v1/servicios", "/api/v1/servicios/**",
+                    "/api/v1/nutricionistas", "/api/v1/nutricionistas/**"
+                ).permitAll()
+                .requestMatchers(
+                    "/api/v1/servicios", "/api/v1/servicios/**",
+                    "/api/v1/nutricionistas", "/api/v1/nutricionistas/**",
+                    "/api/v1/citas/administracion"
+                ).hasRole("ADMIN")
+                .requestMatchers("/api/v1/citas", "/api/v1/citas/**").hasAnyRole("ADMIN", "USUARIO")
                 .requestMatchers(
                     "/swagger-ui.html",
                     "/swagger-ui/**",
                     "/v3/api-docs/**",
-                    "/api/salud",
-                    "/api/estado"
+                    "/api/v1/salud",
+                    "/api/v1/estado"
                 ).permitAll()
                 .requestMatchers(
-                    "/api/usuarios",
-                    "/api/usuarios/**"
+                    "/api/v1/usuarios",
+                    "/api/v1/usuarios/**"
                 ).hasRole("ADMIN")
                 .anyRequest().authenticated()
             )

@@ -63,7 +63,7 @@ class BackendNutrividaApplicationTests {
         admin.setContrasenaHash(encoder.encode(CLAVE));
         admin = usuarios.saveAndFlush(admin);
 
-        String base = "/api/usuarios";
+        String base = "/api/v1/usuarios";
         assertThat(request("GET", base, null, null).statusCode()).isEqualTo(401);
         assertThat(request("GET", base, "token-invalido", null).statusCode()).isEqualTo(401);
 
@@ -73,15 +73,15 @@ class BackendNutrividaApplicationTests {
         String vencido = jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
         assertThat(request("GET", base, vencido, null).statusCode()).isEqualTo(401);
 
-        assertThat(request("POST", "/api/auth/login", null,
+        assertThat(request("POST", "/api/v1/auth/login", null,
                 Map.of("correo", admin.getCorreo(), "contrasena", "incorrecta")).statusCode()).isEqualTo(401);
         String adminToken = token(admin.getCorreo(), "ADMIN");
-        JsonNode perfil = cuerpo(request("GET", "/api/auth/sesion", adminToken, null), 200);
+        JsonNode perfil = cuerpo(request("GET", "/api/v1/auth/sesion", adminToken, null), 200);
         assertThat(perfil.path("id").asLong()).isEqualTo(admin.getIdUsuario());
 
         var registro = Map.of("nombre", "Registro", "apellido", "Público",
                 "correo", "publico@example.test", "contrasena", CLAVE, "rol", "ADMIN");
-        JsonNode registrado = cuerpo(request("POST", "/api/auth/registro", null, registro), 201);
+        JsonNode registrado = cuerpo(request("POST", "/api/v1/auth/registro", null, registro), 201);
         assertThat(registrado.path("rol").asText()).isEqualTo("USUARIO");
         String usuarioToken = token("publico@example.test", "USUARIO");
         assertThat(request("GET", base, usuarioToken, null).statusCode()).isEqualTo(403);
@@ -119,14 +119,14 @@ class BackendNutrividaApplicationTests {
         assertThat(request("DELETE", recurso, adminToken, null).statusCode()).isEqualTo(200);
         assertThat(cuerpo(request("GET", recurso, adminToken, null), 200).path("activo").asText()).isEqualTo("N");
         assertThat(usuarios.findById(id).orElseThrow().getActivo()).isEqualTo('N');
-        assertThat(request("GET", "/api/auth/sesion", tokenPersona, null).statusCode()).isEqualTo(401);
-        assertThat(request("POST", "/api/auth/login", null,
+        assertThat(request("GET", "/api/v1/auth/sesion", tokenPersona, null).statusCode()).isEqualTo(401);
+        assertThat(request("POST", "/api/v1/auth/login", null,
                 Map.of("correo", "persona@example.test", "contrasena", CLAVE)).statusCode()).isEqualTo(401);
 
         assertThat(request("GET", "/swagger-ui/index.html", null, null).statusCode()).isEqualTo(200);
         JsonNode spec = cuerpo(request("GET", "/v3/api-docs", null, null), 200);
         assertThat(spec.at("/components/securitySchemes/bearerAuth/scheme").asText()).isEqualTo("bearer");
-        assertThat(spec.path("paths").path("/api/auth/login").has("post")).isTrue();
+        assertThat(spec.path("paths").path("/api/v1/auth/login").has("post")).isTrue();
         permisoSwagger(spec, base, "get");
         permisoSwagger(spec, base, "post");
         permisoSwagger(spec, base + "/{id}", "get");
@@ -141,7 +141,7 @@ class BackendNutrividaApplicationTests {
     }
 
     private String token(String correo, String rol) throws Exception {
-        JsonNode sesion = cuerpo(request("POST", "/api/auth/login", null,
+        JsonNode sesion = cuerpo(request("POST", "/api/v1/auth/login", null,
                 Map.of("correo", correo, "contrasena", CLAVE)), 200);
         assertThat(sesion.path("usuario").path("rol").asText()).isEqualTo(rol);
         assertThat(sesion.path("tipo").asText()).isEqualTo("Bearer");
