@@ -5,7 +5,7 @@ Backend Java 21, Spring Boot, Spring Security, JPA y Oracle Autonomous Database.
 ## Ejecutar localmente
 
 1. Trabaja en la rama `prueba` de ambos repositorios. Requiere un **JDK 21**, Maven (o el wrapper incluido), Node.js 24 y npm para React.
-2. Revisa y ejecuta manualmente [sql/01_catalogo_citas.sql](sql/01_catalogo_citas.sql) en el esquema Oracle existente, antes de iniciar Spring. Crea el catálogo original, las citas y el bloqueo transaccional de agenda. La aplicación no ejecuta este script ni modifica `USUARIO`.
+2. Configura el esquema de Oracle con las tablas necesarias para usuarios, servicios, nutricionistas, citas y control transaccional de agenda antes de iniciar Spring Boot.
 3. Carga las variables privadas y la conexión a tu wallet local como se indica debajo; conserva las credenciales y `JWT_SECRET` existentes.
 4. Desde la raíz del backend, compila sin ejecutar ni compilar pruebas:
 
@@ -62,5 +62,3 @@ Swagger está en `/swagger-ui.html` y el documento OpenAPI en `/v3/api-docs`. Ej
 - `controller/AuthController.java` y `controller/UsuarioController.java` exponen y documentan los endpoints HTTP. `dto/Contratos.java` valida cuerpos y define los campos serializados. `config/OpenApiConfig.java` registra el esquema Bearer.
 - `service/AuthService.java` valida la contraseña con BCrypt y emite un JWT de 30 minutos. `service/UsuarioService.java` valida altas, fija el rol y ejecuta las operaciones sobre los usuarios. `model/Usuario.java` mapea la tabla y excluye el hash de la serialización.
 - `repository/UsuarioRepository.java` ofrece las operaciones JPA que usan los servicios para leer y escribir en Oracle. El recorrido es React → Axios → Spring Security → Controller → Service → Repository → JPA → Oracle.
-
-Consulta [la instalación manual en EC2](deploy/EC2.md) y [el guion de la demostración](deploy/GUIA-DEMO.md).
