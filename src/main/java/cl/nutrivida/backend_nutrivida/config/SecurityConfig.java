@@ -42,7 +42,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST,
                     "/api/v1/auth/registro",
-                    "/api/v1/auth/login"
+                    "/api/v1/auth/login", "/api/v1/contacto"
                 ).permitAll()
                 .requestMatchers("/api/v1/auth/sesion", "/api/v1/auth/perfil")
                     .hasAnyRole("ADMIN", "NUTRICIONISTA", "USUARIO")
@@ -61,6 +61,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/citas/agenda", "/api/v1/clinica/pacientes", "/api/v1/clinica/pacientes/**")
                     .hasRole("NUTRICIONISTA")
                 .requestMatchers("/api/v1/clinica/seguimiento").hasRole("USUARIO")
+                .requestMatchers("/api/v1/contacto/mensajes").hasRole("ADMIN")
                 .requestMatchers("/api/v1/citas", "/api/v1/citas/**").hasAnyRole("ADMIN", "USUARIO", "NUTRICIONISTA")
                 .requestMatchers(
                     "/swagger-ui.html",
