@@ -4,12 +4,20 @@ import cl.nutrivida.backend_nutrivida.model.Cita;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 public interface CitaRepository extends JpaRepository<Cita, Long> {
+    Optional<Cita> findByIdAndPaciente_IdUsuario(Long id, Long paciente);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Cita c where c.id = :id and c.paciente.idUsuario = :paciente")
+    Optional<Cita> bloquearPropiaParaPago(@Param("id") Long id, @Param("paciente") Long paciente);
+
     interface Ocupacion {
         Long getIdProfesional();
         LocalDate getFecha();
