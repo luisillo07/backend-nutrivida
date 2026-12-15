@@ -10,12 +10,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.LinkedHashMap;
 
-@RestControllerAdvice(assignableTypes = {CitaController.class, ServicioController.class, NutricionistaController.class})
+@RestControllerAdvice(assignableTypes = {CitaController.class, ServicioController.class, NutricionistaController.class,
+        CategoriaController.class})
 public class CatalogoCitasErrores {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail integridad() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                "La operación entra en conflicto con un código o una reserva existente. Actualiza los datos e inténtalo nuevamente.");
+                "La operación entra en conflicto con un registro o una restricción. Actualiza los datos e inténtalo nuevamente.");
     }
 
     @ExceptionHandler(PessimisticLockingFailureException.class)

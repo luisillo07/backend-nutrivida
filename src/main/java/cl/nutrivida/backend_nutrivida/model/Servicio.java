@@ -37,6 +37,25 @@ public class Servicio {
     @Column(nullable = false, length = 1)
     private Character activo;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "ID_CATEGORIA", nullable = false)
+    private Categoria categoria;
+    @Column(nullable = false, length = 1)
+    private Character destacado = 'N';
+    @Column(name = "PRECIO_OFERTA", precision = 12, scale = 0)
+    private BigDecimal precioOferta;
+    @Column(name = "UMBRAL_CRITICO", nullable = false)
+    private Integer umbralCritico = 3;
+
+    public Categoria getCategoria() { return categoria; }
+    public void setCategoria(Categoria categoria) { this.categoria = categoria; }
+    public Character getDestacado() { return destacado; }
+    public void setDestacado(Character destacado) { this.destacado = destacado; }
+    public BigDecimal getPrecioOferta() { return precioOferta; }
+    public void setPrecioOferta(BigDecimal precioOferta) { this.precioOferta = precioOferta; }
+    public Integer getUmbralCritico() { return umbralCritico; }
+    public void setUmbralCritico(Integer umbralCritico) { this.umbralCritico = umbralCritico; }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getCodigo() { return codigo; }

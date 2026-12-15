@@ -4,11 +4,22 @@ import cl.nutrivida.backend_nutrivida.model.Cita;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 public interface CitaRepository extends JpaRepository<Cita, Long> {
+    interface Ocupacion {
+        Long getIdProfesional();
+        LocalDate getFecha();
+        String getHora();
+    }
+
+    @Query("select c.nutricionista.id as idProfesional, c.fecha as fecha, c.hora as hora from Cita c "
+            + "where c.fecha between :inicio and :fin and c.estado <> 'Cancelada'")
+    List<Ocupacion> ocupacionEntre(@Param("inicio") LocalDate inicio, @Param("fin") LocalDate fin);
+
     @EntityGraph(attributePaths = {"paciente", "nutricionista", "servicio"})
     List<Cita> findByNutricionista_IdAndArchivadaOrderByFechaAscHoraAsc(Long id, Character archivada);
     @EntityGraph(attributePaths = {"paciente", "nutricionista", "servicio"})

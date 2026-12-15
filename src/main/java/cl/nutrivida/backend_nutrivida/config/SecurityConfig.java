@@ -48,11 +48,13 @@ public class SecurityConfig {
                     .hasAnyRole("ADMIN", "NUTRICIONISTA", "USUARIO")
                 .requestMatchers(HttpMethod.GET,
                     "/api/v1/servicios", "/api/v1/servicios/**",
-                    "/api/v1/nutricionistas", "/api/v1/nutricionistas/**"
+                    "/api/v1/nutricionistas", "/api/v1/nutricionistas/**",
+                    "/api/v1/categorias", "/api/v1/categorias/**"
                 ).permitAll()
                 .requestMatchers(
                     "/api/v1/servicios", "/api/v1/servicios/**",
                     "/api/v1/nutricionistas", "/api/v1/nutricionistas/**",
+                    "/api/v1/categorias", "/api/v1/categorias/**",
                     "/api/v1/citas/administracion"
                 ).hasRole("ADMIN")
                 .requestMatchers("/api/v1/citas/agenda")

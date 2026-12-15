@@ -17,13 +17,12 @@ import java.util.List;
 @Validated
 @RequestMapping("/api/v1/servicios")
 @Tag(name = "Servicios")
-@SecurityRequirement(name = "bearerAuth")
 public class ServicioController {
     private final CatalogoService catalogo;
     public ServicioController(CatalogoService catalogo) { this.catalogo = catalogo; }
 
     @GetMapping
-    @Operation(summary = "Listar servicios", description = "Consulta p?blica de activos. incluirInactivos=true requiere Bearer ADMIN.")
+    @Operation(summary = "Listar servicios", description = "Consulta pública de activos. incluirInactivos=true requiere Bearer ADMIN.")
     public List<ServicioPublico> listar(@RequestParam(defaultValue = "false") boolean incluirInactivos, Authentication auth) {
         return catalogo.servicios(incluirInactivos, auth);
     }
@@ -52,6 +51,6 @@ public class ServicioController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @SecurityRequirement(name = "bearerAuth")
-    @Operation(summary = "Desactivar servicio (ADMIN)", description = "Eliminaci?n l?gica; conserva los registros hist?ricos.")
+    @Operation(summary = "Desactivar servicio (ADMIN)", description = "Baja lógica, conserva los registros históricos.")
     public void desactivar(@PathVariable @Positive Long id) { catalogo.desactivarServicio(id); }
 }
