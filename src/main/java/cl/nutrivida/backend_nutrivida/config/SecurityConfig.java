@@ -55,10 +55,12 @@ public class SecurityConfig {
                     "/api/v1/servicios", "/api/v1/servicios/**",
                     "/api/v1/nutricionistas", "/api/v1/nutricionistas/**",
                     "/api/v1/categorias", "/api/v1/categorias/**",
-                    "/api/v1/citas/administracion"
+                    "/api/v1/citas/administracion",
+                    "/api/v1/clinica/asignaciones", "/api/v1/clinica/asignaciones/**"
                 ).hasRole("ADMIN")
-                .requestMatchers("/api/v1/citas/agenda")
+                .requestMatchers("/api/v1/citas/agenda", "/api/v1/clinica/pacientes", "/api/v1/clinica/pacientes/**")
                     .hasRole("NUTRICIONISTA")
+                .requestMatchers("/api/v1/clinica/seguimiento").hasRole("USUARIO")
                 .requestMatchers("/api/v1/citas", "/api/v1/citas/**").hasAnyRole("ADMIN", "USUARIO", "NUTRICIONISTA")
                 .requestMatchers(
                     "/swagger-ui.html",

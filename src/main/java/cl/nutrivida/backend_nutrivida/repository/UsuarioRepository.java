@@ -19,6 +19,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByCorreo(String correo);
     boolean existsByCorreo(String correo);
     boolean existsByNutricionista_IdAndIdUsuarioNot(Long idNutricionista, Long idUsuario);
+    boolean existsByNutricionista_IdAndRolAndActivo(Long idNutricionista, String rol, Character activo);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from Usuario u where u.idUsuario = :id")

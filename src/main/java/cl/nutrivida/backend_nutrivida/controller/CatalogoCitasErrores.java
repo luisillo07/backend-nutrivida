@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.LinkedHashMap;
 
 @RestControllerAdvice(assignableTypes = {CitaController.class, ServicioController.class, NutricionistaController.class,
-        CategoriaController.class})
+        CategoriaController.class, ClinicaController.class})
 public class CatalogoCitasErrores {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail integridad() {
