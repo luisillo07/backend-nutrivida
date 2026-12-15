@@ -4,6 +4,7 @@
 
 | Método y ruta | Acceso |
 | --- | --- |
+| `GET /api/v1/reportes?desde=AAAA-MM-DD&hasta=AAAA-MM-DD` | ADMIN. Agrupa citas por estado y nutricionista, incluidas las archivadas. La tasa divide inasistencias entre atendidas más inasistencias y queda sin valor cuando no hay resultados. La disponibilidad crítica es la vigente al consultar, independiente del rango histórico. |
 | `GET /api/v1/recordatorios` | USUARIO. Devuelve solo recordatorios vigentes de citas propias confirmadas. |
 | `POST /api/v1/contacto` | Público. Valida y registra una consulta general, y devuelve un folio. |
 | `GET /api/v1/contacto/mensajes` | ADMIN. Devuelve las últimas 50 consultas generales. |
@@ -46,6 +47,7 @@ $archivosNutri = @(
   "$javaNutri/controller/ContactoController.java"
   "$javaNutri/controller/PagoController.java"
   "$javaNutri/controller/RecordatorioController.java"
+  "$javaNutri/controller/ReporteController.java"
   "$javaNutri/model/MensajeContacto.java"
   "$javaNutri/model/PagoReserva.java"
   "$javaNutri/model/RecordatorioCita.java"
@@ -116,7 +118,7 @@ Para ejecutar únicamente las pruebas nuevas de backend desde el repositorio loc
 
 ## Demostración
 
-1. Registrar una consulta general desde Contacto y comprobar su folio en **Consultas de contacto** como ADMIN.
+1. Como ADMIN, abrir **Reportes**, cambiar el rango y mostrar los estados, la tasa, la distribución y la alerta crítica. Registrar una consulta general desde Contacto y comprobar su folio en **Consultas de contacto**.
 2. Confirmar desde la agenda del nutricionista una cita propia del paciente dentro de las próximas 24 horas. Abrir **Mis citas** como paciente y esperar hasta un ciclo de un minuto. Comprobar que recargar conserva un recordatorio para ese bloque.
 3. Como paciente y desde `http://localhost:5173`, reservar un servicio con precio positivo. Abrir **Pagar reserva** o **Pago Webpay** en Mis citas. Mostrar el monto y continuar a Webpay. Usar una tarjeta oficial de prueba y verificar que el navegador vuelve al túnel local y luego a React. En el resultado aprobado, descargar el comprobante o volver a consultarlo desde la misma cita. Demostrar rechazo y cancelación con otras reservas de prueba. Si la pasarela rechaza la URL local, usar una URL HTTPS de retorno ya habilitada que llegue al mismo endpoint, configurada mediante la variable opcional.
 
@@ -133,7 +135,7 @@ tar.exe -tf .\NutriVidaReact-EFT.zip
 
 ## Inventario de esta etapa
 
-- Backend nuevo. Controladores `ContactoController`, `PagoController` y `RecordatorioController`. Modelos `MensajeContacto`, `PagoReserva` y `RecordatorioCita`. Repositorios `MensajeContactoRepository`, `PagoReservaRepository` y `RecordatorioRepository`. Servicios `PagoService`, `RecordatorioService` y `WebpaySandbox`. Pruebas `PagoServiceTest` y `RecordatorioServiceTest`.
+- Backend nuevo. Controladores `ContactoController`, `PagoController`, `RecordatorioController` y `ReporteController`. Modelos `MensajeContacto`, `PagoReserva` y `RecordatorioCita`. Repositorios `MensajeContactoRepository`, `PagoReservaRepository` y `RecordatorioRepository`. Servicios `PagoService`, `RecordatorioService` y `WebpaySandbox`. Pruebas `PagoServiceTest` y `RecordatorioServiceTest`.
 - Backend modificado. `pom.xml`, `README.md`, `BackendNutrividaApplication.java`, `SecurityConfig.java`, `CatalogoCitasErrores.java` y `CitaRepository.java`. Las pruebas de integración se ejecutan en el contexto H2 y comprueban los permisos.
-- Frontend nuevo. `src/data/blog.js`, `src/components/organisms/recordatorios_citas.jsx`, `src/pages/blog.jsx`, `mensajes_contacto.jsx`, `pago_reserva.jsx` y `pago_reserva.test.jsx` dentro de `src/pages`.
+- Frontend nuevo. `src/data/blog.js`, `src/components/organisms/recordatorios_citas.jsx`, `src/pages/blog.jsx`, `mensajes_contacto.jsx`, `pago_reserva.jsx`, `pago_reserva.test.jsx`, `reportes.jsx` y `reportes.test.jsx` dentro de `src/pages`.
 - Frontend modificado. `README.md`, `src/App.jsx`, `src/data/contacto.js`, molécula `tarjeta_cita.jsx`, organismos `footer.jsx`, `formulario_cita.jsx`, `formulario_contacto.jsx`, `navegacion.jsx` y páginas `contacto.jsx` y `mis_citas.jsx`.

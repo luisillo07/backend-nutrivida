@@ -18,6 +18,26 @@ public interface CitaRepository extends JpaRepository<Cita, Long> {
     @Query("select c from Cita c where c.id = :id and c.paciente.idUsuario = :paciente")
     Optional<Cita> bloquearPropiaParaPago(@Param("id") Long id, @Param("paciente") Long paciente);
 
+    interface TotalEstado {
+        String getEstado();
+        long getCantidad();
+    }
+
+    interface TotalProfesional {
+        Long getId();
+        String getNombre();
+        long getCantidad();
+    }
+
+    @Query("select c.estado as estado, count(c) as cantidad from Cita c "
+            + "where c.fecha between :desde and :hasta group by c.estado")
+    List<TotalEstado> contarPorEstado(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
+
+    @Query("select c.nutricionista.id as id, c.nutricionista.nombre as nombre, count(c) as cantidad from Cita c "
+            + "where c.fecha between :desde and :hasta group by c.nutricionista.id, c.nutricionista.nombre "
+            + "order by count(c) desc, c.nutricionista.nombre asc")
+    List<TotalProfesional> contarPorProfesional(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
+
     @Query("select c from Cita c where c.estado = 'Confirmada' and c.fecha between :desde and :hasta "
             + "and not exists (select r.id from RecordatorioCita r "
             + "where r.cita = c and r.fechaCita = c.fecha and r.horaCita = c.hora)")
