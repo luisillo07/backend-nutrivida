@@ -22,14 +22,14 @@ Java 21, Spring Boot 4.1.2, Spring MVC, Spring Security, JWT HS256, BCrypt, Bean
 | Acceso | Funcionalidades |
 | --- | --- |
 | Público | Estado de la API, registro, login, consulta de catálogo y disponibilidad, envío de consultas de contacto. El blog y el mapa se sirven desde React. |
-| Paciente · `USUARIO` | Reserva para su cuenta, consulta citas propias, reprograma y cancela citas según su estado. Accede a comprobantes, historial y seguimiento clínico propio. Puede iniciar y consultar el pago de una reserva propia. |
+| Paciente · `USUARIO` | Reserva para su cuenta, consulta citas propias, reprograma y cancela citas según su estado. Accede a comprobantes, historial, recordatorios y seguimiento clínico propio. Puede iniciar y consultar el pago de una reserva propia. |
 | Nutricionista · `NUTRICIONISTA` | Revisa su agenda y confirma o registra atención e inasistencia en las citas asignadas. Gestiona fichas, mediciones y planes de pacientes con una asignación clínica activa a su profesional. |
 | Administrador · `ADMIN` | Administra cuentas, roles, servicios, categorías y profesionales. Asigna y revoca vínculos clínicos. Consulta la bandeja de contacto. Puede reservar para su cuenta, revisar citas, cancelar y archivar las canceladas. |
 | Roles autenticados | Consultan y editan su perfil propio. El comprobante de reserva y el historial se autorizan por titularidad, profesional de la cita o permiso administrativo. |
 
 El registro público asigna `USUARIO`. La API valida el JWT, la cuenta activa y el rol vigente, y obtiene la identidad desde la sesión autenticada. Las fichas, mediciones y planes quedan restringidos al paciente y al nutricionista con la asignación correspondiente. Una reserva no crea esa asignación.
 
-La agenda trabaja en bloques de 30 minutos. La reserva, confirmación y reprogramación comprueban el horario en una transacción, y devuelven `409` si hay superposición.
+La agenda trabaja en bloques de 30 minutos. La reserva, confirmación y reprogramación comprueban el horario en una transacción, y devuelven `409` si hay superposición. Los recordatorios de citas confirmadas se generan una vez por minuto para las próximas 24 horas.
 
 ## Requisitos y variables de entorno
 
@@ -84,7 +84,7 @@ Ejecuta `POST /api/v1/auth/login` desde Swagger con una cuenta del ambiente. Cop
 | --- | --- |
 | `/auth`, `/usuarios` | Sesión, registro, perfil, cuentas y roles. |
 | `/servicios`, `/categorias`, `/nutricionistas` | Catálogo, ofertas, disponibilidad y CRUD administrativo. |
-| `/citas`, `/clinica` | Agenda, historial, comprobantes, asignaciones y seguimiento. |
+| `/citas`, `/clinica`, `/recordatorios` | Agenda, historial, comprobantes, asignaciones y seguimiento. |
 | `/contacto` | Recepción y consulta administrativa de mensajes. |
 | `/pagos` | Inicio, retorno, verificación y consulta del pago. |
 

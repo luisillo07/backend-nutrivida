@@ -4,6 +4,7 @@
 
 | Método y ruta | Acceso |
 | --- | --- |
+| `GET /api/v1/recordatorios` | USUARIO. Devuelve solo recordatorios vigentes de citas propias confirmadas. |
 | `POST /api/v1/contacto` | Público. Valida y registra una consulta general, y devuelve un folio. |
 | `GET /api/v1/contacto/mensajes` | ADMIN. Devuelve las últimas 50 consultas generales. |
 | `GET /api/v1/pagos/reservas/{id}` | USUARIO propietario. Estado persistido, importe vigente y datos del comprobante. |
@@ -11,7 +12,7 @@
 | `POST /api/v1/pagos/reservas/{id}/verificar` | USUARIO propietario. Vuelve a consultar el estado en Transbank cuando el intento sigue abierto o requiere revisión. |
 | `GET/POST /api/v1/pagos/webpay/retorno` | Retorno público desde el navegador. El servidor coteja el token, la orden, la sesión y el monto, y verifica el resultado con Transbank. React recibe una redirección sin el token. |
 
-El mapa público muestra Temuco con el punto de vista existente. La dirección exacta de la clínica queda por confirmar.
+Spring comprueba las próximas 24 horas una vez por minuto y guarda un único recordatorio por cita, fecha y hora. La pantalla **Mis citas** vuelve a consultar cada minuto. Los recordatorios de citas canceladas, reprogramadas o pasadas quedan fuera de la vista. El mapa público muestra Temuco con el punto de vista existente. La dirección exacta de la clínica queda por confirmar.
 
 El importe de Webpay es el precio de oferta vigente o, si no hay oferta, el precio normal. Una vez iniciado el intento, el importe queda fijado en su registro. Un resultado ambiguo bloquea un nuevo cobro. Si un pago abortado sigue inicializado en Webpay, se mantiene el bloqueo hasta que el proveedor confirme un rechazo definitivo. La cancelación de una reserva conserva el comprobante de un pago ya aprobado. El proyecto no incluye reembolsos.
 
@@ -39,16 +40,21 @@ $archivosNutri = @(
   'pom.xml'
   'README.md'
   'docs/EFT-cierre.md'
+  "$javaNutri/BackendNutrividaApplication.java"
   "$javaNutri/config/SecurityConfig.java"
   "$javaNutri/controller/CatalogoCitasErrores.java"
   "$javaNutri/controller/ContactoController.java"
   "$javaNutri/controller/PagoController.java"
+  "$javaNutri/controller/RecordatorioController.java"
   "$javaNutri/model/MensajeContacto.java"
   "$javaNutri/model/PagoReserva.java"
+  "$javaNutri/model/RecordatorioCita.java"
   "$javaNutri/repository/CitaRepository.java"
   "$javaNutri/repository/MensajeContactoRepository.java"
   "$javaNutri/repository/PagoReservaRepository.java"
+  "$javaNutri/repository/RecordatorioRepository.java"
   "$javaNutri/service/PagoService.java"
+  "$javaNutri/service/RecordatorioService.java"
   "$javaNutri/service/WebpaySandbox.java"
 )
 $tarNutri = Join-Path $env:TEMP 'nutrivida-cierre.tar'
@@ -76,6 +82,7 @@ tar -tf "$paquete"
     test -s "$archivo" || { printf 'Falta %s\n' "$archivo"; exit 1; }
   done < <(tar -tf "$paquete")
   test -s src/main/java/cl/nutrivida/backend_nutrivida/controller/PagoController.java
+  test -s src/main/java/cl/nutrivida/backend_nutrivida/service/RecordatorioService.java
   git diff --check
   bash ./mvnw -Dmaven.test.skip=true package
 )
@@ -104,13 +111,14 @@ npm run dev -- --port 5173 --strictPort
 Para ejecutar únicamente las pruebas nuevas de backend desde el repositorio local con dependencias Maven disponibles:
 
 ```powershell
-.\mvnw.cmd "-Dtest=PagoServiceTest" test
+.\mvnw.cmd "-Dtest=PagoServiceTest,RecordatorioServiceTest" test
 ```
 
 ## Demostración
 
 1. Registrar una consulta general desde Contacto y comprobar su folio en **Consultas de contacto** como ADMIN.
-2. Como paciente y desde `http://localhost:5173`, reservar un servicio con precio positivo. Abrir **Pagar reserva** o **Pago Webpay** en Mis citas. Mostrar el monto y continuar a Webpay. Usar una tarjeta oficial de prueba y verificar que el navegador vuelve al túnel local y luego a React. En el resultado aprobado, descargar el comprobante o volver a consultarlo desde la misma cita. Demostrar rechazo y cancelación con otras reservas de prueba. Si la pasarela rechaza la URL local, usar una URL HTTPS de retorno ya habilitada que llegue al mismo endpoint, configurada mediante la variable opcional.
+2. Confirmar desde la agenda del nutricionista una cita propia del paciente dentro de las próximas 24 horas. Abrir **Mis citas** como paciente y esperar hasta un ciclo de un minuto. Comprobar que recargar conserva un recordatorio para ese bloque.
+3. Como paciente y desde `http://localhost:5173`, reservar un servicio con precio positivo. Abrir **Pagar reserva** o **Pago Webpay** en Mis citas. Mostrar el monto y continuar a Webpay. Usar una tarjeta oficial de prueba y verificar que el navegador vuelve al túnel local y luego a React. En el resultado aprobado, descargar el comprobante o volver a consultarlo desde la misma cita. Demostrar rechazo y cancelación con otras reservas de prueba. Si la pasarela rechaza la URL local, usar una URL HTTPS de retorno ya habilitada que llegue al mismo endpoint, configurada mediante la variable opcional.
 
 ## ZIP de entrega
 
@@ -125,7 +133,7 @@ tar.exe -tf .\NutriVidaReact-EFT.zip
 
 ## Inventario de esta etapa
 
-- Backend nuevo. Controladores `ContactoController` y `PagoController`. Modelos `MensajeContacto` y `PagoReserva`. Repositorios `MensajeContactoRepository` y `PagoReservaRepository`. Servicios `PagoService` y `WebpaySandbox`. Prueba `PagoServiceTest`.
-- Backend modificado. `pom.xml`, `README.md`, `SecurityConfig.java`, `CatalogoCitasErrores.java` y `CitaRepository.java`. Las pruebas de integración se ejecutan en el contexto H2 y comprueban los permisos.
-- Frontend nuevo. `src/data/blog.js`, `src/pages/blog.jsx`, `mensajes_contacto.jsx`, `pago_reserva.jsx` y `pago_reserva.test.jsx` dentro de `src/pages`.
-- Frontend modificado. `README.md`, `src/App.jsx`, `src/data/contacto.js`, molécula `tarjeta_cita.jsx`, organismos `footer.jsx`, `formulario_cita.jsx`, `formulario_contacto.jsx`, `navegacion.jsx` y página `contacto.jsx`.
+- Backend nuevo. Controladores `ContactoController`, `PagoController` y `RecordatorioController`. Modelos `MensajeContacto`, `PagoReserva` y `RecordatorioCita`. Repositorios `MensajeContactoRepository`, `PagoReservaRepository` y `RecordatorioRepository`. Servicios `PagoService`, `RecordatorioService` y `WebpaySandbox`. Pruebas `PagoServiceTest` y `RecordatorioServiceTest`.
+- Backend modificado. `pom.xml`, `README.md`, `BackendNutrividaApplication.java`, `SecurityConfig.java`, `CatalogoCitasErrores.java` y `CitaRepository.java`. Las pruebas de integración se ejecutan en el contexto H2 y comprueban los permisos.
+- Frontend nuevo. `src/data/blog.js`, `src/components/organisms/recordatorios_citas.jsx`, `src/pages/blog.jsx`, `mensajes_contacto.jsx`, `pago_reserva.jsx` y `pago_reserva.test.jsx` dentro de `src/pages`.
+- Frontend modificado. `README.md`, `src/App.jsx`, `src/data/contacto.js`, molécula `tarjeta_cita.jsx`, organismos `footer.jsx`, `formulario_cita.jsx`, `formulario_contacto.jsx`, `navegacion.jsx` y páginas `contacto.jsx` y `mis_citas.jsx`.

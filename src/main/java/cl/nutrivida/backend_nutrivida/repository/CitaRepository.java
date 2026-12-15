@@ -18,6 +18,11 @@ public interface CitaRepository extends JpaRepository<Cita, Long> {
     @Query("select c from Cita c where c.id = :id and c.paciente.idUsuario = :paciente")
     Optional<Cita> bloquearPropiaParaPago(@Param("id") Long id, @Param("paciente") Long paciente);
 
+    @Query("select c from Cita c where c.estado = 'Confirmada' and c.fecha between :desde and :hasta "
+            + "and not exists (select r.id from RecordatorioCita r "
+            + "where r.cita = c and r.fechaCita = c.fecha and r.horaCita = c.hora)")
+    List<Cita> confirmadasSinRecordatorio(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
+
     interface Ocupacion {
         Long getIdProfesional();
         LocalDate getFecha();
