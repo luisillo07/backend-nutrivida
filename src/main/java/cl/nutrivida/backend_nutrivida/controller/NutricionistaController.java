@@ -18,13 +18,12 @@ import java.util.List;
 @Validated
 @RequestMapping("/api/v1/nutricionistas")
 @Tag(name = "Nutricionistas")
-@SecurityRequirement(name = "bearerAuth")
 public class NutricionistaController {
     private final CatalogoService catalogo;
     public NutricionistaController(CatalogoService catalogo) { this.catalogo = catalogo; }
 
     @GetMapping
-    @Operation(summary = "Listar nutricionistas", description = "Consulta p?blica de activos. incluirInactivos=true requiere Bearer ADMIN.")
+    @Operation(summary = "Listar nutricionistas", description = "Consulta pública de activos. incluirInactivos=true requiere Bearer ADMIN.")
     public List<NutricionistaPublico> listar(@RequestParam(defaultValue = "false") boolean incluirInactivos, Authentication auth) {
         return catalogo.nutricionistas(incluirInactivos, auth);
     }
@@ -36,7 +35,7 @@ public class NutricionistaController {
     }
 
     @GetMapping("/{id}/disponibilidad")
-    @Operation(summary = "Consultar horas ocupadas", description = "Consulta pública. No expone datos personales de las citas. La reserva se valida nuevamente al guardar.")
+    @Operation(summary = "Consultar bloques disponibles de 30 minutos", description = "Consulta pública sin datos personales. Con Bearer también excluye cruces de la cuenta.")
     public cl.nutrivida.backend_nutrivida.dto.CitaContratos.Disponibilidad disponibilidad(
             @PathVariable @Positive Long id,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate fecha, Authentication auth) {
@@ -61,6 +60,6 @@ public class NutricionistaController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @SecurityRequirement(name = "bearerAuth")
-    @Operation(summary = "Desactivar nutricionista (ADMIN)", description = "Eliminaci?n l?gica; conserva los registros hist?ricos.")
+    @Operation(summary = "Desactivar nutricionista (ADMIN)", description = "Baja lógica, conserva los registros históricos.")
     public void desactivar(@PathVariable @Positive Long id) { catalogo.desactivarNutricionista(id); }
 }

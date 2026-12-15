@@ -2,6 +2,7 @@ package cl.nutrivida.backend_nutrivida.service;
 
 import cl.nutrivida.backend_nutrivida.dto.CitaContratos.*;
 import cl.nutrivida.backend_nutrivida.model.Cita;
+import cl.nutrivida.backend_nutrivida.model.CitaHistorial;
 import cl.nutrivida.backend_nutrivida.model.Nutricionista;
 import cl.nutrivida.backend_nutrivida.model.Servicio;
 import cl.nutrivida.backend_nutrivida.repository.*;
@@ -15,39 +16,71 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 
 @Service
 @Transactional(readOnly = true)
-@PreAuthorize("hasAnyRole('ADMIN', 'USUARIO')")
+@PreAuthorize("hasAnyRole('ADMIN', 'USUARIO', 'NUTRICIONISTA')")
 public class CitaService {
     private final CitaRepository citas;
     private final NutricionistaRepository nutricionistas;
     private final ServicioRepository servicios;
     private final UsuarioRepository usuarios;
     private final AgendaService agenda;
+    private final CitaHistorialRepository historial;
 
     public CitaService(CitaRepository citas, NutricionistaRepository nutricionistas,
-                       ServicioRepository servicios, UsuarioRepository usuarios, AgendaService agenda) {
+                       ServicioRepository servicios, UsuarioRepository usuarios, AgendaService agenda,
+                       CitaHistorialRepository historial) {
         this.citas = citas;
         this.nutricionistas = nutricionistas;
         this.servicios = servicios;
         this.usuarios = usuarios;
         this.agenda = agenda;
+        this.historial = historial;
     }
 
+    @PreAuthorize("hasAnyRole('ADMIN', 'USUARIO')")
     public List<CitaPublica> propias(Authentication auth) {
-        return citas.findByPacienteIdUsuarioOrderByFechaAscHoraAsc(idUsuario(auth)).stream().map(CitaPublica::de).toList();
+        return citas.findByPacienteIdUsuarioOrderByFechaAscHoraAsc(idUsuario(auth)).stream()
+                .map(c -> CitaPublica.de(c, true)).toList();
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     public List<CitaPublica> todas() {
-        return citas.findAllByOrderByFechaAscHoraAsc().stream().map(CitaPublica::de).toList();
+        return citas.findByArchivadaOrderByFechaAscHoraAsc('N').stream().map(c -> CitaPublica.de(c, false)).toList();
     }
 
-    public CitaPublica detalle(Long id, Authentication auth) { return CitaPublica.de(buscarPropia(id, auth)); }
+    @PreAuthorize("hasRole('NUTRICIONISTA')")
+    public List<CitaPublica> agendaProfesional(Authentication auth) {
+        return citas.findByNutricionista_IdAndArchivadaOrderByFechaAscHoraAsc(profesional(auth), 'N')
+                .stream().map(c -> CitaPublica.de(c, true)).toList();
+    }
+
+    public CitaPublica detalle(Long id, Authentication auth) {
+        return CitaPublica.de(buscarAutorizada(id, auth), !CatalogoService.esAdmin(auth));
+    }
+
+    public Comprobante comprobante(Long id, Authentication auth) {
+        return Comprobante.de(buscarAutorizada(id, auth));
+    }
+
+    public List<Evento> historial(Long id, Authentication auth) {
+        buscarAutorizada(id, auth);
+        return historial.findByCita_IdOrderByIdAsc(id).stream().map(Evento::de).toList();
+    }
+
+    @PreAuthorize("hasRole('USUARIO')")
+    public Disponibilidad disponibilidadReprogramacion(Long id, LocalDate fecha, Authentication auth) {
+        Cita c = buscarAutorizada(id, auth);
+        validarModificable(c);
+        var ocupadas = conflictos(c.getNutricionista(), fecha, c.getRut(), idUsuario(auth), id).stream()
+                .map(Cita::getHora).toList();
+        return new Disponibilidad(fecha, ocupadas,
+                AgendaService.franjasLibres(c.getNutricionista(), fecha, ocupadas, AgendaService.ahora()));
+    }
 
     @Transactional
+    @PreAuthorize("hasAnyRole('ADMIN', 'USUARIO')")
     public CitaPublica crear(SolicitudCita datos, Authentication auth) {
         agenda.bloquear();
         Servicio servicio = servicios.findById(datos.idServicio())
@@ -57,70 +90,96 @@ public class CitaService {
                 .filter(p -> p.getActivo() == 'S')
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona un nutricionista disponible"));
         String rut = validarRut(datos.rut());
-        validarHorario(n, datos.fecha(), datos.hora(), rut, null);
+        var paciente = usuarios.findById(idUsuario(auth)).filter(u -> Character.valueOf('S').equals(u.getActivo()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario inexistente o inactivo"));
+        validarHorario(n, datos.fecha(), datos.hora(), rut, paciente.getIdUsuario(), null);
         Cita c = new Cita();
-        c.setPaciente(usuarios.findById(idUsuario(auth)).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario inexistente")));
+        c.setPaciente(paciente);
         c.setNutricionista(n);
         c.setServicio(servicio);
-        c.setNombre(datos.nombre().trim());
+        String nombre = paciente.getNombre() + " " + paciente.getApellido();
+        int longitud = Math.min(nombre.codePointCount(0, nombre.length()), 200);
+        c.setNombre(nombre.substring(0, nombre.offsetByCodePoints(0, longitud)));
         c.setRut(rut);
-        c.setCorreo(datos.correo().trim().toLowerCase(Locale.ROOT));
+        if (paciente.getCorreo().length() > 254) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El correo de la cuenta excede el largo admitido en reservas");
+        }
+        c.setCorreo(paciente.getCorreo());
         c.setTelefono(datos.telefono().trim());
         c.setFecha(datos.fecha());
         c.setHora(datos.hora());
         c.setMotivo(datos.motivo().trim());
         c.setFechaSolicitud(AgendaService.ahora());
         c.setEstado("Pendiente");
-        return CitaPublica.de(citas.saveAndFlush(c));
+        c.prepararComprobante();
+        Cita guardada = citas.saveAndFlush(c);
+        registrar(guardada, "RESERVADA", auth);
+        return CitaPublica.de(guardada, !CatalogoService.esAdmin(auth));
     }
 
     @Transactional
     public CitaPublica cambiarEstado(Long id, CambioEstado datos, Authentication auth) {
-        if (datos.estado().equals("Confirmada") && !CatalogoService.esAdmin(auth)) prohibido();
+        boolean cancela = datos.estado().equals("Cancelada");
+        boolean puedeCambiar = cancela ? !esProfesional(auth) : esProfesional(auth);
+        if (!puedeCambiar) prohibido();
         agenda.bloquear();
-        Cita c = buscarPropia(id, auth);
-        validarModificable(c);
+        Cita c = buscarAutorizada(id, auth);
         if (datos.estado().equals("Confirmada")) {
-            if (!c.getEstado().equals("Pendiente")) conflicto("La cita ya está confirmada");
-            validarHorario(c.getNutricionista(), c.getFecha(), c.getHora(), c.getRut(), c.getId());
+            validarModificable(c);
+            if (!c.getEstado().equals("Pendiente")) conflicto("Solo se pueden confirmar citas pendientes");
+            if (c.getNutricionista().getActivo() != 'S' || c.getServicio().getActivo() != 'S') {
+                conflicto("El servicio o profesional ya no está disponible");
+            }
+            validarHorario(c.getNutricionista(), c.getFecha(), c.getHora(), c.getRut(), c.getPaciente().getIdUsuario(), c.getId());
+        } else if (cancela) {
+            validarModificable(c);
+        } else if (!c.getEstado().equals("Confirmada") || inicioCita(c).isAfter(AgendaService.ahora())) {
+            conflicto("Solo se puede registrar atención o inasistencia en citas confirmadas cuyo horario ya comenzó");
         }
         c.setEstado(datos.estado());
-        return CitaPublica.de(citas.saveAndFlush(c));
+        registrar(c, "ESTADO", auth);
+        return CitaPublica.de(c, !CatalogoService.esAdmin(auth));
     }
 
     @Transactional
     @PreAuthorize("hasRole('USUARIO')")
     public CitaPublica reprogramar(Long id, Reprogramacion datos, Authentication auth) {
         agenda.bloquear();
-        Cita c = buscarPropia(id, auth);
+        Cita c = buscarAutorizada(id, auth);
         validarModificable(c);
-        if (c.getNutricionista().getActivo() != 'S') conflicto("El nutricionista ya no está disponible para reprogramar");
-        validarHorario(c.getNutricionista(), datos.fecha(), datos.hora(), c.getRut(), c.getId());
+        if (c.getNutricionista().getActivo() != 'S' || c.getServicio().getActivo() != 'S') {
+            conflicto("El servicio o profesional ya no está disponible para reprogramar");
+        }
+        validarHorario(c.getNutricionista(), datos.fecha(), datos.hora(), c.getRut(), idUsuario(auth), c.getId());
         c.setFecha(datos.fecha());
         c.setHora(datos.hora());
         c.setEstado("Pendiente");
-        return CitaPublica.de(citas.saveAndFlush(c));
+        registrar(c, "REPROGRAMADA", auth);
+        return CitaPublica.de(c, true);
     }
 
     @Transactional
     @PreAuthorize("hasRole('ADMIN')")
     public void eliminar(Long id, Authentication auth) {
         agenda.bloquear();
-        Cita c = buscarPropia(id, auth);
-        if (!c.getEstado().equals("Cancelada")) conflicto("Solo se pueden eliminar citas canceladas");
-        citas.delete(c);
-        citas.flush();
+        Cita c = buscarAutorizada(id, auth);
+        if (!c.getEstado().equals("Cancelada")) conflicto("Solo se pueden archivar citas canceladas");
+        if (!c.estaArchivada()) {
+            c.archivar();
+            registrar(c, "ARCHIVADA", auth);
+        }
     }
 
     private void validarModificable(Cita c) {
-        if (!List.of("Pendiente", "Confirmada").contains(c.getEstado())) conflicto("La cita ya está cancelada");
-        if (!c.getFecha().atTime(LocalTime.parse(c.getHora())).isAfter(AgendaService.ahora())) {
+        if (!List.of("Pendiente", "Confirmada").contains(c.getEstado())) conflicto("El estado de la cita no permite esta operación");
+        if (!inicioCita(c).isAfter(AgendaService.ahora())) {
             conflicto("Solo se pueden modificar citas futuras");
         }
     }
 
-    private void validarHorario(Nutricionista n, LocalDate fecha, String hora, String rut, Long excluida) {
+    private java.time.LocalDateTime inicioCita(Cita c) { return c.getFecha().atTime(LocalTime.parse(c.getHora())); }
+
+    private void validarHorario(Nutricionista n, LocalDate fecha, String hora, String rut, Long paciente, Long excluida) {
         if (!fecha.atTime(LocalTime.parse(hora)).isAfter(AgendaService.ahora())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La cita debe tener una fecha y hora futuras");
         }
@@ -128,23 +187,40 @@ public class CitaService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Selecciona un día de atención y un bloque de 30 minutos dentro del horario del nutricionista");
         }
-        int inicio = LocalTime.parse(hora).toSecondOfDay() / 60;
-        for (Cita otra : citas.findByFechaAndEstadoNot(fecha, "Cancelada")) {
-            if (Objects.equals(otra.getId(), excluida)) continue;
-            int comienzo = LocalTime.parse(otra.getHora()).toSecondOfDay() / 60;
-            if (inicio < comienzo + 30 && inicio + 30 > comienzo) {
+        for (Cita otra : conflictos(n, fecha, rut, paciente, excluida)) {
+            if (AgendaService.cruzan(hora, otra.getHora())) {
                 if (otra.getNutricionista().getId().equals(n.getId())) conflicto("El nutricionista ya tiene una cita en ese horario");
-                if (otra.getRut().equals(rut)) {
-                    conflicto("El paciente ya tiene una cita en ese horario");
-                }
+                conflicto("El paciente ya tiene una cita en ese horario");
             }
         }
     }
 
-    private Cita buscarPropia(Long id, Authentication auth) {
+    private List<Cita> conflictos(Nutricionista n, LocalDate fecha, String rut, Long paciente, Long excluida) {
+        return citas.findByFechaAndEstadoNot(fecha, "Cancelada").stream()
+                .filter(c -> !c.getId().equals(excluida) && (c.getNutricionista().getId().equals(n.getId())
+                        || c.getPaciente().getIdUsuario().equals(paciente) || c.getRut().equals(rut))).toList();
+    }
+
+    private Cita buscarAutorizada(Long id, Authentication auth) {
         Cita c = citas.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Cita no encontrada"));
-        if (!CatalogoService.esAdmin(auth) && !c.getPaciente().getIdUsuario().equals(idUsuario(auth))) prohibido();
+        if (CatalogoService.esAdmin(auth)) return c;
+        if (esProfesional(auth)) {
+            if (!c.getNutricionista().getId().equals(profesional(auth))) prohibido();
+        } else if (!c.getPaciente().getIdUsuario().equals(idUsuario(auth))) prohibido();
         return c;
+    }
+
+    private void registrar(Cita c, String accion, Authentication auth) {
+        historial.save(new CitaHistorial(c, accion, AgendaService.ahora(), idUsuario(auth)));
+    }
+
+    private boolean esProfesional(Authentication auth) {
+        return auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_NUTRICIONISTA"));
+    }
+
+    private Long profesional(Authentication auth) {
+        return usuarios.findById(idUsuario(auth)).map(u -> u.getNutricionista()).map(Nutricionista::getId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes un profesional vinculado"));
     }
 
     private Long idUsuario(Authentication auth) { return Long.valueOf(auth.getName()); }

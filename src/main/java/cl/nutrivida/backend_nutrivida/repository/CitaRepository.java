@@ -10,10 +10,12 @@ import java.util.Optional;
 
 public interface CitaRepository extends JpaRepository<Cita, Long> {
     @EntityGraph(attributePaths = {"paciente", "nutricionista", "servicio"})
+    List<Cita> findByNutricionista_IdAndArchivadaOrderByFechaAscHoraAsc(Long id, Character archivada);
+    @EntityGraph(attributePaths = {"paciente", "nutricionista", "servicio"})
     List<Cita> findByPacienteIdUsuarioOrderByFechaAscHoraAsc(Long id);
 
     @EntityGraph(attributePaths = {"paciente", "nutricionista", "servicio"})
-    List<Cita> findAllByOrderByFechaAscHoraAsc();
+    List<Cita> findByArchivadaOrderByFechaAscHoraAsc(Character archivada);
 
     @Override
     @EntityGraph(attributePaths = {"paciente", "nutricionista", "servicio"})

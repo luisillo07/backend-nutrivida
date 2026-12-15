@@ -55,7 +55,9 @@ public class SecurityConfig {
                     "/api/v1/nutricionistas", "/api/v1/nutricionistas/**",
                     "/api/v1/citas/administracion"
                 ).hasRole("ADMIN")
-                .requestMatchers("/api/v1/citas", "/api/v1/citas/**").hasAnyRole("ADMIN", "USUARIO")
+                .requestMatchers("/api/v1/citas/agenda")
+                    .hasRole("NUTRICIONISTA")
+                .requestMatchers("/api/v1/citas", "/api/v1/citas/**").hasAnyRole("ADMIN", "USUARIO", "NUTRICIONISTA")
                 .requestMatchers(
                     "/swagger-ui.html",
                     "/swagger-ui/**",

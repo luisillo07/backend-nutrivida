@@ -1,6 +1,7 @@
 package cl.nutrivida.backend_nutrivida.service;
 
 import cl.nutrivida.backend_nutrivida.dto.CatalogoContratos.*;
+import cl.nutrivida.backend_nutrivida.dto.CitaContratos.Disponibilidad;
 import cl.nutrivida.backend_nutrivida.model.Nutricionista;
 import cl.nutrivida.backend_nutrivida.model.Servicio;
 import cl.nutrivida.backend_nutrivida.repository.CitaRepository;
@@ -9,10 +10,12 @@ import cl.nutrivida.backend_nutrivida.repository.ServicioRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalTime;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -67,10 +70,18 @@ public class CatalogoService {
         return NutricionistaPublico.de(n);
     }
 
-    public cl.nutrivida.backend_nutrivida.dto.CitaContratos.Disponibilidad disponibilidad(
-            Long id, java.time.LocalDate fecha, Authentication auth) {
-        nutricionista(id, auth);
-        return new cl.nutrivida.backend_nutrivida.dto.CitaContratos.Disponibilidad(fecha, citas.horasOcupadas(id, fecha));
+    public Disponibilidad disponibilidad(Long id, LocalDate fecha, Authentication auth) {
+        var profesional = buscarNutricionista(id);
+        if (profesional.getActivo() != 'S' && !esAdmin(auth)) throw noEncontrado();
+        List<String> ocupadas = citas.horasOcupadas(id, fecha);
+        List<String> bloqueadas = ocupadas;
+        if (auth instanceof JwtAuthenticationToken) {
+            Long cuenta = Long.valueOf(auth.getName());
+            bloqueadas = citas.findByFechaAndEstadoNot(fecha, "Cancelada").stream()
+                    .filter(c -> id.equals(c.getNutricionista().getId()) || cuenta.equals(c.getPaciente().getIdUsuario()))
+                    .map(c -> c.getHora()).toList();
+        }
+        return new Disponibilidad(fecha, ocupadas, AgendaService.franjasLibres(profesional, fecha, bloqueadas, AgendaService.ahora()));
     }
 
     @Transactional

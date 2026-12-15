@@ -47,8 +47,24 @@ public class Cita {
     @Column(name = "FECHA_SOLICITUD", nullable = false, updatable = false)
     private LocalDateTime fechaSolicitud;
 
-    @Column(nullable = false, length = 10)
+    @Column(nullable = false, length = 16)
     private String estado;
+
+    @Column(nullable = false, length = 1)
+    private Character archivada = 'N';
+    @Column(name = "SERVICIO_COMPROBANTE", nullable = false, updatable = false, length = 200)
+    private String servicioComprobante;
+    @Column(name = "PROFESIONAL_COMPROBANTE", nullable = false, updatable = false, length = 200)
+    private String profesionalComprobante;
+
+    public boolean estaArchivada() { return archivada == 'S'; }
+    public void archivar() { archivada = 'S'; }
+    public String getServicioComprobante() { return servicioComprobante; }
+    public String getProfesionalComprobante() { return profesionalComprobante; }
+    public void prepararComprobante() {
+        servicioComprobante = servicio.getNombre();
+        profesionalComprobante = nutricionista.getNombre();
+    }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
