@@ -1,64 +1,104 @@
-# NutriVida API
+# backend-nutrivida
 
-Backend Java 21, Spring Boot, Spring Security, JPA y Oracle Autonomous Database. El cliente React se encuentra en [NutriVidaReact](https://github.com/luisillo07/NutriVidaReact), rama `prueba`.
+Entrega final del **Examen Final Transversal (EFT) de Desarrollo Full Stack II · Duoc UC**.
 
-## Ejecutar localmente
+API REST de NutriVida, una aplicación para una clínica nutricional de Temuco. Centraliza el catálogo, la agenda, la gestión clínica, la recepción de consultas y los pagos opcionales en Webpay Plus de integración. Persiste los datos en Oracle y aplica permisos por rol y pertenencia de cada recurso.
 
-1. Trabaja en la rama `prueba` de ambos repositorios. Requiere un **JDK 21**, Maven (o el wrapper incluido), Node.js 24 y npm para React.
-2. Configura el esquema de Oracle con las tablas necesarias para usuarios, servicios, nutricionistas, citas y control transaccional de agenda antes de iniciar Spring Boot.
-3. Carga las variables privadas y la conexión a tu wallet local como se indica debajo; conserva las credenciales y `JWT_SECRET` existentes.
-4. Desde la raíz del backend, compila sin ejecutar ni compilar pruebas:
+## Grupo 10
 
-```bash
-java -version
-javac -version
-mvn -Dmaven.test.skip=true package
-# En Windows también puedes usar .\mvnw.cmd "-Dmaven.test.skip=true" package
-```
+- Javier Espinoza
+- Benjamín Neira
+- Luis Laffertte
 
-La prueba de contexto y la prueba HTTP de integración usan H2 aislado en memoria. Cubren autenticación, JWT vencido e inválido, permisos, registro público, las cinco operaciones del CRUD, BCrypt, desactivación y OpenAPI. El JAR de producción usa Oracle. H2 tiene alcance de prueba y queda fuera del JAR.
+## Tecnologías y repositorios
 
-Carga las variables en el shell desde tu configuración privada antes de ejecutar el JAR:
+Java 21, Spring Boot 4.1.2, Spring MVC, Spring Security, JWT HS256, BCrypt, Bean Validation, Spring Data JPA e Hibernate. Oracle Autonomous Database mediante JDBC y Oracle Wallet. Maven, Springdoc OpenAPI, SDK oficial Java de Transbank 6.2.1 y H2 para el perfil de pruebas.
+
+- [backend-nutrivida · rama prueba](https://github.com/luisillo07/backend-nutrivida/tree/prueba)
+- [NutriVidaReact · rama prueba](https://github.com/luisillo07/NutriVidaReact/tree/prueba) · React, Vite, Bootstrap y Axios.
+
+## Funcionalidades y permisos
+
+| Acceso | Funcionalidades |
+| --- | --- |
+| Público | Estado de la API, registro, login, consulta de catálogo y disponibilidad, envío de consultas de contacto. El blog y el mapa se sirven desde React. |
+| Paciente · `USUARIO` | Reserva para su cuenta, consulta citas propias, reprograma y cancela citas según su estado. Accede a comprobantes, historial y seguimiento clínico propio. Puede iniciar y consultar el pago de una reserva propia. |
+| Nutricionista · `NUTRICIONISTA` | Revisa su agenda y confirma o registra atención e inasistencia en las citas asignadas. Gestiona fichas, mediciones y planes de pacientes con una asignación clínica activa a su profesional. |
+| Administrador · `ADMIN` | Administra cuentas, roles, servicios, categorías y profesionales. Asigna y revoca vínculos clínicos. Consulta la bandeja de contacto. Puede reservar para su cuenta, revisar citas, cancelar y archivar las canceladas. |
+| Roles autenticados | Consultan y editan su perfil propio. El comprobante de reserva y el historial se autorizan por titularidad, profesional de la cita o permiso administrativo. |
+
+El registro público asigna `USUARIO`. La API valida el JWT, la cuenta activa y el rol vigente, y obtiene la identidad desde la sesión autenticada. Las fichas, mediciones y planes quedan restringidos al paciente y al nutricionista con la asignación correspondiente. Una reserva no crea esa asignación.
+
+La agenda trabaja en bloques de 30 minutos. La reserva, confirmación y reprogramación comprueban el horario en una transacción, y devuelven `409` si hay superposición.
+
+## Requisitos y variables de entorno
+
+- JDK 21 y Maven o el Maven Wrapper incluido. Para compilar se necesita acceso a las dependencias declaradas en `pom.xml`, o una caché que ya las contenga.
+- Acceso a la base de datos Oracle compartida y previamente configurada, y a su Wallet desde el equipo o servidor que ejecuta Java.
+- Para usar la interfaz, sigue el [README de NutriVidaReact](https://github.com/luisillo07/NutriVidaReact/blob/prueba/README.md).
+
+Carga los valores en el entorno privado que inicia Java. Conserva las credenciales y la clave JWT del ambiente existente.
 
 | Variable | Uso |
 | --- | --- |
-| `DB_USERNAME` | Usuario de Oracle con acceso al esquema de NutriVida |
-| `DB_PASSWORD` | Contraseña de ese usuario de Oracle |
-| `JWT_SECRET` | Clave Base64 de al menos 32 bytes decodificados. Reutiliza la clave del entorno si corresponde |
-| `SPRING_DATASOURCE_URL` | Opcional. Reemplaza la URL predeterminada `jdbc:oracle:thin:@nutrivida_low?TNS_ADMIN=/home/ubuntu/oracle` |
-| `SERVER_ADDRESS` / `SERVER_PORT` | Opcional. Para EC2, usa loopback y el puerto elegido en la guía |
+| `DB_USERNAME` | Usuario Oracle con acceso al esquema. |
+| `DB_PASSWORD` | Contraseña del usuario Oracle. |
+| `JWT_SECRET` | Clave de firma en Base64, de al menos 32 bytes una vez decodificada. |
+| `SPRING_DATASOURCE_URL` | Opcional si la conexión predeterminada coincide con el entorno. El valor predeterminado apunta al alias `nutrivida_low` con Wallet en `/home/ubuntu/oracle`. |
+| `SERVER_ADDRESS`, `SERVER_PORT` | Opcionales. Definen la dirección y puerto de escucha. Los ejemplos de esta guía usan loopback y 8081. |
+| `NUTRIVIDA_WEBPAY_API_KEY` | Llave oficial de integración. Si está ausente, el pago queda deshabilitado y las reservas permanecen disponibles. |
+| `NUTRIVIDA_WEBPAY_RETURN_URL` | Opcional. Por defecto, `http://localhost:8081/api/v1/pagos/webpay/retorno`. |
+| `NUTRIVIDA_WEBPAY_FRONTEND_URL` | Opcional. Por defecto, `http://localhost:5173`, el origen al que vuelve el navegador. |
+
+## Conexión a Oracle y Wallet
+
+Mantén la Wallet fuera del repositorio. El usuario que ejecuta Java necesita permiso de lectura en su carpeta. Selecciona en `tnsnames.ora` el alias de la base compartida. Si la configuración predeterminada no coincide con tu entorno, establece `SPRING_DATASOURCE_URL` con una URL de la forma `jdbc:oracle:thin:@<alias>?TNS_ADMIN=<ruta-absoluta-wallet>`.
+
+## Compilación y ejecución
+
+Desde la raíz de `backend-nutrivida`, con la rama `prueba` seleccionada:
+
+```bash
+java -version
+bash ./mvnw -Dmaven.test.skip=true package
+```
+
+En Windows, el equivalente es `.\mvnw.cmd "-Dmaven.test.skip=true" package`. Con las variables privadas cargadas y el esquema preparado:
 
 ```bash
 java -jar target/backend-nutrivida-0.0.1-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=8081
-curl -fsS http://127.0.0.1:8081/api/v1/estado
 ```
 
-Mantén el wallet en el servidor y verifica permisos de lectura para el usuario que ejecuta Java. Hibernate valida el esquema existente con `ddl-auto=validate`. Esta rama conserva la tabla `USUARIO`, su identidad, el correo único y el valor por defecto de `FECHA_CREACION`. Las nuevas tablas requieren el script indicado; Hibernate únicamente valida el esquema. No se cambia la configuración de infraestructura. Para uso local, `SPRING_DATASOURCE_URL` debe apuntar al alias y la carpeta del wallet ya instalado en tu equipo; la ruta predeterminada corresponde al servidor AWS.
+Verifica [`GET /api/v1/estado`](http://localhost:8081/api/v1/estado). Si Java corre en EC2, accede desde Windows mediante el túnel del alias `backend-nutrivida`. La [guía de entrega](docs/EFT-cierre.md) contiene los pasos de transferencia y comprobación de archivos.
 
-5. Abre [Swagger local](http://localhost:8081/swagger-ui/index.html). El JSON OpenAPI está en http://localhost:8081/v3/api-docs. El puerto 8081 se fija solo mediante el comando local anterior.
-6. En otra terminal inicia [NutriVidaReact](https://github.com/luisillo07/NutriVidaReact/tree/prueba): `npm ci` y `npm run dev`. Abre http://localhost:5173. Su proxy usa `http://localhost:8081`; si cambias el puerto del backend, ajusta `NUTRIVIDA_BACKEND` al iniciar Vite.
+Las pruebas Java se pueden ejecutar con `bash ./mvnw test` o `.\mvnw.cmd test` en Windows. El perfil de integración usa H2 y se ejecuta separado del esquema Oracle. En la revisión local de cierre, Maven no pudo resolver el POM padre de Spring Boot desde la caché. Los resultados de Vitest se documentan en el repositorio del frontend.
 
-## Contrato HTTP
+## Swagger y API
 
-| Método y ruta | Acceso | Datos y resultado |
-| --- | --- | --- |
-| `GET /api/v1/estado` | Público | `200` con estado de la aplicación |
-| `POST /api/v1/auth/login` | Público | `correo`, `contrasena`. `200` con `token`, `tipo: "Bearer"` y `usuario: { id, nombre, apellido, correo, rol }`. `400` por datos inválidos, `401` por credenciales rechazadas |
-| `POST /api/v1/auth/registro` | Público | `nombre`, `apellido`, `correo`, `contrasena`. `201` con usuario activo y rol fijo `USUARIO`. `400` por validación, `409` por correo existente |
-| `GET /api/v1/auth/sesion` | `ADMIN` o `USUARIO` activos | `200` con el perfil actual |
-| `GET /api/v1/usuarios` | `ADMIN` | `200` con cuentas activas e inactivas |
-| `GET /api/v1/usuarios/{id}` | `ADMIN` | `200` con el usuario o `404` si no existe |
-| `POST /api/v1/usuarios` | `ADMIN` | Mismos campos que registro. `201`, `400` o `409` |
-| `PUT /api/v1/usuarios/{id}` | `ADMIN` | `nombre`, `apellido`. `200`, `400` por datos o ID inválidos, `404` si no existe |
-| `DELETE /api/v1/usuarios/{id}` | `ADMIN` | `200` al desactivar (`ACTIVO=N`), `404` si no existe o `409` si es la cuenta del administrador actual |
+- [Swagger UI](http://localhost:8081/swagger-ui/index.html)
+- [OpenAPI JSON](http://localhost:8081/v3/api-docs)
 
-Usa `Authorization: Bearer <token>` en las operaciones protegidas. La API devuelve `401` ante token ausente, inválido o vencido y ante cuenta inactiva. Devuelve `403` cuando hay sesión válida y falta el rol exigido. El ID del CRUD está en `idUsuario`; el del perfil en `id`. Las respuestas públicas omiten `contrasenaHash`. La contraseña de alta requiere al menos 8 caracteres y hasta 72 bytes en UTF-8. La desactivación conserva la fila y el correo reservado.
+Ejecuta `POST /api/v1/auth/login` desde Swagger con una cuenta del ambiente. Copia el campo `token` y pégalo en **Authorize → bearerAuth**. Swagger añade el prefijo `Bearer`.
 
-Swagger está en `/swagger-ui.html` y el documento OpenAPI en `/v3/api-docs`. Ejecuta el login desde Swagger, copia el campo `token`, pégalo en **Authorize → bearerAuth** y ejecuta **Usuarios → GET /api/v1/usuarios**. Pega el valor sin añadir el prefijo `Bearer`; Swagger agrega el encabezado.
+| Recursos bajo `/api/v1` | Alcance |
+| --- | --- |
+| `/auth`, `/usuarios` | Sesión, registro, perfil, cuentas y roles. |
+| `/servicios`, `/categorias`, `/nutricionistas` | Catálogo, ofertas, disponibilidad y CRUD administrativo. |
+| `/citas`, `/clinica` | Agenda, historial, comprobantes, asignaciones y seguimiento. |
+| `/contacto` | Recepción y consulta administrativa de mensajes. |
+| `/pagos` | Inicio, retorno, verificación y consulta del pago. |
 
-## Recorrido del código
+Consulta los contratos y permisos detallados en [Fases 2 a 4 del EFT](docs/EFT-fases-2-4.md) y [Cierre del EFT](docs/EFT-cierre.md#rutas-y-comportamiento).
 
-- `config/JwtConfig.java` firma y verifica JWT con HS256. Valida el emisor `nutrivida` y el tiempo de expiración. `config/SecurityConfig.java` establece la cadena sin sesión de servidor y consulta la cuenta y su rol vigente con JPA al aceptar un JWT.
-- `controller/AuthController.java` y `controller/UsuarioController.java` exponen y documentan los endpoints HTTP. `dto/Contratos.java` valida cuerpos y define los campos serializados. `config/OpenApiConfig.java` registra el esquema Bearer.
-- `service/AuthService.java` valida la contraseña con BCrypt y emite un JWT de 30 minutos. `service/UsuarioService.java` valida altas, fija el rol y ejecuta las operaciones sobre los usuarios. `model/Usuario.java` mapea la tabla y excluye el hash de la serialización.
-- `repository/UsuarioRepository.java` ofrece las operaciones JPA que usan los servicios para leer y escribir en Oracle. El recorrido es React → Axios → Spring Security → Controller → Service → Repository → JPA → Oracle.
+## Webpay Plus en ambiente de pruebas
+
+El SDK opera en modo de integración. El backend obtiene el importe del servicio y su oferta vigente, comprueba quién es titular de la reserva y valida con Transbank la orden, sesión, monto y resultado. Persiste la transacción y permite recuperar el comprobante de pago aprobado. Los datos de tarjeta se ingresan en Webpay y la aplicación conserva la opción de reservar sin pago.
+
+Para la demostración, habilita la llave oficial de integración, mantén el túnel en 8081 y abre React en `http://localhost:5173`. Como paciente, crea una reserva con precio positivo y elige **Pagar reserva**. Usa una tarjeta de prueba, vuelve a React y consulta el estado o descarga el comprobante. El retorno por defecto pasa por el navegador y el túnel. Si la pasarela rechaza la URL local, configura una URL HTTPS ya habilitada para el mismo endpoint. [Guía de demostración](docs/EFT-cierre.md#demostración) · [Ambientes de Transbank](https://www.transbankdevelopers.cl/documentacion/como_empezar#ambientes)
+
+## Material de entrega
+
+| Material | Enlace |
+| --- | --- |
+| Google Drive | Pendiente de agregar |
+| Video de defensa | Pendiente de agregar |
