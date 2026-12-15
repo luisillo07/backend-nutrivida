@@ -111,4 +111,4 @@ Las pruebas del backend pueden ejecutarse mediante Maven:
 - [Frontend - NutriVidaReact](https://github.com/luisillo07/NutriVidaReact/tree/prueba)
 - [Backend - NutriVida](https://github.com/luisillo07/backend-nutrivida/tree/prueba)
 - [Documentación del proyecto](https://drive.google.com/drive/folders/12_JQH7DPRTeXOF1_4YPEE1JQZkvM2jN6?usp=drive_link)
-- [Video de presentación EFT](URL_VIDEO)
+- [Video de presentación EFT](https://drive.google.com/file/d/1EC6fridwt4YQhdM7lVRjPdM7Wqx-UaN4/view?usp=sharing)
