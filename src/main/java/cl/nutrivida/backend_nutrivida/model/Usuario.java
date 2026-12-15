@@ -1,6 +1,7 @@
 package cl.nutrivida.backend_nutrivida.model;
 
 import java.time.LocalDateTime;
+import java.util.regex.Pattern;
 import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.hibernate.annotations.DynamicUpdate;
@@ -9,6 +10,8 @@ import org.hibernate.annotations.DynamicUpdate;
 @DynamicUpdate
 @Table (name = "USUARIO")
 public class Usuario {
+    public static final String ROLES_ADMITIDOS = "ADMIN|NUTRICIONISTA|USUARIO";
+    private static final Pattern PATRON_ROL = Pattern.compile(ROLES_ADMITIDOS);
     
     @Id
     @GeneratedValue (strategy = GenerationType.IDENTITY)
@@ -30,6 +33,11 @@ public class Usuario {
 
     @Column(name = "ROL", nullable = false)
     private String rol;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ID_NUTRICIONISTA", unique = true)
+    @JsonIgnore
+    private Nutricionista nutricionista;
     
     @Column(name = "ACTIVO", nullable = false, length = 1)
     private Character activo = 'S'; // Valor por defecto 'S' para activo
@@ -83,6 +91,18 @@ public class Usuario {
 
     public void setRol(String rol) {
         this.rol = rol;
+    }
+
+    public boolean tieneRolValido() {
+        return rol != null && PATRON_ROL.matcher(rol).matches();
+    }
+
+    public Nutricionista getNutricionista() {
+        return nutricionista;
+    }
+
+    public void setNutricionista(Nutricionista nutricionista) {
+        this.nutricionista = nutricionista;
     }
 
     public Character getActivo() {

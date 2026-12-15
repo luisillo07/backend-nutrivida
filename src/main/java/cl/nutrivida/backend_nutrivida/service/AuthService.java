@@ -45,6 +45,7 @@ public class AuthService {
         }
 
         if (!Character.valueOf('S').equals(usuario.getActivo())
+                || !usuario.tieneRolValido()
                 || !passwordEncoder.matches(
                     contrasena, usuario.getContrasenaHash()
                 )) {

@@ -2,6 +2,7 @@ package cl.nutrivida.backend_nutrivida.controller;
 
 import cl.nutrivida.backend_nutrivida.dto.Contratos.CrearUsuario;
 import cl.nutrivida.backend_nutrivida.dto.Contratos.Credenciales;
+import cl.nutrivida.backend_nutrivida.dto.Contratos.EditarUsuario;
 import cl.nutrivida.backend_nutrivida.dto.Contratos.Perfil;
 import cl.nutrivida.backend_nutrivida.dto.Contratos.Sesion;
 import cl.nutrivida.backend_nutrivida.dto.Contratos.UsuarioPublico;
@@ -52,11 +53,31 @@ public class AuthController {
     }
 
     @GetMapping("/sesion")
-    @Operation(summary = "Consultar la sesión actual (ADMIN o USUARIO)")
+    @Operation(summary = "Consultar la sesión actual (ADMIN, NUTRICIONISTA o USUARIO)")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponse(responseCode = "200", description = "Perfil actual")
     @ApiResponse(responseCode = "401", description = "Token inválido, ausente, vencido o cuenta inactiva", content = @Content)
     public Perfil sesion(@AuthenticationPrincipal Jwt jwt) {
         return usuarioService.perfil(Long.valueOf(jwt.getSubject()));
+    }
+
+    @GetMapping("/perfil")
+    @Operation(summary = "Consultar el perfil propio (ADMIN, NUTRICIONISTA o USUARIO)")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponse(responseCode = "200", description = "Perfil de la cuenta autenticada")
+    @ApiResponse(responseCode = "401", description = "Sesión inválida, vencida o cuenta inactiva", content = @Content)
+    public Perfil perfil(@AuthenticationPrincipal Jwt jwt) {
+        return usuarioService.perfil(Long.valueOf(jwt.getSubject()));
+    }
+
+    @PutMapping("/perfil")
+    @Operation(summary = "Actualizar el perfil propio (ADMIN, NUTRICIONISTA o USUARIO)",
+            description = "Actualiza nombre y apellido. La cuenta se identifica mediante el JWT.")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponse(responseCode = "200", description = "Perfil actualizado")
+    @ApiResponse(responseCode = "400", description = "Nombre o apellido inválido", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Sesión inválida, vencida o cuenta inactiva", content = @Content)
+    public Perfil actualizarPerfil(@Valid @RequestBody EditarUsuario datos, @AuthenticationPrincipal Jwt jwt) {
+        return usuarioService.actualizarPerfil(Long.valueOf(jwt.getSubject()), datos);
     }
 }

@@ -27,7 +27,8 @@ public class SecurityConfig {
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
             Usuario usuario = usuarios.findById(idUsuario(jwt.getSubject()))
                     .filter(cuenta -> Character.valueOf('S').equals(cuenta.getActivo()))
-                    .orElseThrow(() -> new InvalidBearerTokenException("Cuenta inactiva o inexistente"));
+                    .filter(Usuario::tieneRolValido)
+                    .orElseThrow(() -> new InvalidBearerTokenException("Cuenta no habilitada"));
             return List.of(new SimpleGrantedAuthority("ROLE_" + usuario.getRol()));
         });
 
@@ -43,6 +44,8 @@ public class SecurityConfig {
                     "/api/v1/auth/registro",
                     "/api/v1/auth/login"
                 ).permitAll()
+                .requestMatchers("/api/v1/auth/sesion", "/api/v1/auth/perfil")
+                    .hasAnyRole("ADMIN", "NUTRICIONISTA", "USUARIO")
                 .requestMatchers(HttpMethod.GET,
                     "/api/v1/servicios", "/api/v1/servicios/**",
                     "/api/v1/nutricionistas", "/api/v1/nutricionistas/**"
