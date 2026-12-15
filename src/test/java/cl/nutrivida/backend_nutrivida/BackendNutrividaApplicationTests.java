@@ -85,6 +85,8 @@ class BackendNutrividaApplicationTests {
         assertThat(registrado.path("rol").asText()).isEqualTo("USUARIO");
         String usuarioToken = token("publico@example.test", "USUARIO");
         assertThat(request("GET", base, usuarioToken, null).statusCode()).isEqualTo(403);
+        assertThat(request("GET", "/api/v1/pagos/reservas/1", adminToken, null).statusCode()).isEqualTo(403);
+        assertThat(request("GET", "/api/v1/pagos/reservas/1", usuarioToken, null).statusCode()).isEqualTo(404);
         assertThat(request("POST", base, usuarioToken, registro).statusCode()).isEqualTo(403);
 
         var alta = Map.of("nombre", "Persona", "apellido", "Demo",
